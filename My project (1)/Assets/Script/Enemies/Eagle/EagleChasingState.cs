@@ -14,16 +14,17 @@ public class EagleChasingState : EagleBaseState
             return;
         }
 
+        if (!eagle.IsPlayerInDetectionRange())
+        {
+            eagle.TransitionToState(eagle.IdleState);
+            return;
+        }
+
         float distanceToPlayer = eagle.DistanceToPlayer();
 
         if (distanceToPlayer < eagle.attackRange)
         {
             eagle.TransitionToState(eagle.AttackingState);
-            return;
-        }
-        if (distanceToPlayer > eagle.detectionRange)
-        {
-            eagle.TransitionToState(eagle.IdleState);
             return;
         }
 

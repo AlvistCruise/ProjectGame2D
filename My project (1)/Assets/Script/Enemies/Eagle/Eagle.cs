@@ -41,6 +41,7 @@ public class Eagle : Enemy
 
     protected override void Start()
     {
+        canBeStomped = false;
         base.Start();
         currentHealth = maxHealth;
         initialPosition = transform.position;
@@ -80,12 +81,6 @@ public class Eagle : Enemy
             return;
         }
 
-        if (currentHealth <= 0)
-        {
-            TransitionToState(DeathState);
-            return;
-        }
-
         if (currentState != null)
         {
             currentState.UpdateState(this);
@@ -111,6 +106,45 @@ public class Eagle : Enemy
         if (isDead) return;
         currentHealth -= amount;
         if (currentHealth <= 0) currentHealth = 0;
+    }
+
+    protected override void Die()
+    {
+        IsDead = true;
+        isDead = true;
+        currentHealth = 0;
+        SoundEffectManager.Play("Explode");
+        TransitionToState(DeathState);
+    }
+
+    public override void ApplySaveState(bool alive, int savedHealth, Vector3 savedPosition)
+    {
+        base.ApplySaveState(alive, savedHealth, savedPosition);
+        isDead = !alive;
+        currentHealth = alive ? maxHealth : 0f;
+
+        if (rb2D != null)
+        {
+            rb2D.bodyType = RigidbodyType2D.Dynamic;
+            rb2D.linearVelocity = Vector2.zero;
+        }
+
+        if (col2D != null)
+        {
+            col2D.enabled = alive;
+        }
+
+        if (alive)
+        {
+            currentState = null;
+            TransitionToState(IdleState);
+        }
+    }
+
+    public bool IsPlayerInDetectionRange()
+    {
+        if (player == null) return false;
+        return Vector2.Distance((Vector2)initialPosition, (Vector2)player.position) <= detectionRange;
     }
 
     public float DistanceToPlayer()
@@ -193,8 +227,9 @@ public class Eagle : Enemy
     void OnDrawGizmosSelected()
     {
         if (isDead) return;
+        Vector3 detectionCenter = Application.isPlaying ? initialPosition : transform.position;
         Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, detectionRange);
+        Gizmos.DrawWireSphere(detectionCenter, detectionRange);
         Gizmos.color = Color.red;
         Gizmos.DrawWireSphere(transform.position, attackRange);
 

@@ -2,7 +2,7 @@
 %TAG !u! tag:unity3d.com,2011:
 --- !u!78 &1
 TagManager:
-  serializedVersion: 2
+  serializedVersion: 3
   tags:
   - Ground
   - Collectable
@@ -48,12 +48,14 @@ TagManager:
   - name: Background
     uniqueID: 3481375847
     locked: 0
+  - name: Foreground
+    uniqueID: 2368492765
+    locked: 0
   - name: Projectile
     uniqueID: 593209953
     locked: 0
   - name: entity
     uniqueID: 63130087
     locked: 0
-  - name: Foreground
-    uniqueID: 2368492765
-    locked: 0
+  m_RenderingLayers:
+  - Default

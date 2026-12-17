@@ -3,7 +3,7 @@ using UnityEngine;
 public class EagleDeathState : EagleBaseState
 {
     private float timeEntered;
-    private const float timeToDespawn = 3f;
+    private const float timeToDespawn = 0.6f;
 
     public override void EnterState(Eagle eagle)
     {
@@ -11,7 +11,7 @@ public class EagleDeathState : EagleBaseState
 
         if (eagle.animator != null)
         {
-            eagle.animator.SetTrigger("Die");
+            eagle.animator.SetTrigger("Death");
         }
 
         Collider2D eagleCollider = eagle.GetCollider2D();
@@ -34,7 +34,7 @@ public class EagleDeathState : EagleBaseState
         {
             if (eagle.gameObject != null)
             {
-                Object.Destroy(eagle.gameObject);
+                eagle.gameObject.SetActive(false);
             }
         }
     }
