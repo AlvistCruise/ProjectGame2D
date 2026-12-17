@@ -1,7 +1,9 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 
 public class PlayerAttributes : MonoBehaviour
 {
@@ -17,16 +19,40 @@ public class PlayerAttributes : MonoBehaviour
     [SerializeField] protected int hurtForce = 10;
 
     [SerializeField] protected int cherries = 0;
+    [SerializeField] protected int gems = 0;
     [SerializeField] protected int health = 5;
-
-    [SerializeField] protected Text cherriesTXT;
-    [SerializeField] protected Text healthTXT;
+    public HealthUI healthUI;
+    public static event Action OnPlayedDied;
 
     [SerializeField] protected GameObject fireballPrefab;
     [SerializeField] protected Transform fireballSpawnPoint;
     [SerializeField] protected float fireballSpeed = 10f;
     [SerializeField] protected float fireCooldown = 3;
     [SerializeField] protected Text fireCooldownTXT;
+
+    [Header("Cherry Shooting")]
+    [SerializeField] protected GameObject cherryProjectilePrefab;
+    [SerializeField] protected float cherrySpeed = 14f;
+    [SerializeField] protected KeyCode shootCherryKey = KeyCode.F;
+
+    [SerializeField] protected GameObject gameOverScreen;
+    [SerializeField] protected AudioClip gameOverSound;
+    [SerializeField][Range(0f, 1f)] protected float gameOverVolume = 0.3f;
+    [SerializeField] protected GameObject deathExplosionPrefab;
+    [SerializeField] protected float deathExplosionDelay = 0.55f;
+
+    protected bool isDead = false;
+    private SpriteRenderer playerSpriteRenderer;
+    private Coroutine deathCoroutine;
+
+    public Inventory inventoryPrefab;
+    Inventory inventory;
+
+    void Start()
+    {
+        healthUI.SetMaxHearts(5);
+        inventory = Instantiate(inventoryPrefab);
+    }
 
     protected virtual void Awake()
     {
@@ -38,66 +64,229 @@ public class PlayerAttributes : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
         coll = GetComponent<Collider2D>();
         anim = GetComponent<Animator>();
+        playerSpriteRenderer = GetComponent<SpriteRenderer>();
 
-        if (healthTXT != null)
+        UpdateCherryUI();
+    }
+
+    protected virtual void OnEnable()
+    {
+        OnPlayedDied += GameOverScreen;
+        if (gameOverScreen != null)
         {
-            healthTXT.text = health.ToString();
+            gameOverScreen.SetActive(false);
         }
-        if (cherriesTXT != null)
+    }
+
+    protected virtual void OnDisable()
+    {
+        OnPlayedDied -= GameOverScreen;
+    }
+
+    void GameOverScreen()
+    {
+        gameOverScreen.SetActive(true);
+        Time.timeScale = 0f;
+
+        if (MusicManager.Instance != null)
         {
-            cherriesTXT.text = cherries.ToString();
+            MusicManager.Instance.StopBackgroundMusic();
         }
-        if (fireCooldownTXT != null)
+
+        if (gameOverSound != null)
         {
-            fireCooldownTXT.text = fireCooldown.ToString();
+            AudioSource.PlayClipAtPoint(gameOverSound, Camera.main.transform.position, gameOverVolume);
         }
+    }
+
+    public void RestartGame()
+    {
+        Time.timeScale = 1f;
+
+        if (MusicManager.Instance != null)
+        {
+            MusicManager.Instance.PlayBackgroundMusic(false);
+        }
+
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    public void BackToMenu()
+    {
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(0);
     }
 
     public void TakeDamage(int damage)
     {
+        if (isDead) return;
+
         health -= damage;
         if (health < 0) health = 0;
-        if (healthTXT != null)
+
+        if (healthUI != null)
         {
-            healthTXT.text = health.ToString();
+            healthUI.UpdateHearts(health);
         }
+
+        if (health <= 0)
+        {
+            isDead = true;
+            deathCoroutine = StartCoroutine(DeathExplosionRoutine());
+        }
+    }
+
+    private IEnumerator DeathExplosionRoutine()
+    {
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector2.zero;
+            rb.simulated = false;
+        }
+
+        if (coll != null)
+        {
+            coll.enabled = false;
+        }
+
+        if (playerSpriteRenderer != null)
+        {
+            playerSpriteRenderer.enabled = false;
+        }
+
+        if (deathExplosionPrefab != null)
+        {
+            Instantiate(deathExplosionPrefab, transform.position, Quaternion.identity);
+        }
+
+        SoundEffectManager.Play("Explode");
+
+        yield return new WaitForSecondsRealtime(deathExplosionDelay);
+
+        deathCoroutine = null;
+        OnPlayedDied?.Invoke();
     }
 
     public void AddCherry(int amount)
     {
         cherries += amount;
-        if (cherriesTXT != null)
+        UpdateCherryUI();
+    }
+
+    public bool ConsumeCherry(int amount = 1)
+    {
+        if (amount <= 0 || cherries < amount) return false;
+
+        cherries -= amount;
+        UpdateCherryUI();
+        return true;
+    }
+
+    private void UpdateCherryUI()
+    {
+        if (fireCooldownTXT != null)
         {
-            cherriesTXT.text = cherries.ToString();
+            fireCooldownTXT.text = cherries.ToString();
         }
+    }
+
+    public void AddGem(int amount)
+    {
+        gems += amount;
+    }
+
+    public void AddHealth(int amount)
+    {
+        if (health <= 0) return;
+
+        health = Mathf.Min(health + amount, 5);
+        healthUI.UpdateHearts(health);
     }
 
     protected void UpdateFireCooldown()
     {
         if (fireCooldown > 0)
         {
-            if (fireCooldownTXT != null)
-            {
-                fireCooldownTXT.text = fireCooldown.ToString();
-            }
             fireCooldown -= Time.deltaTime;
         }
         else
         {
             fireCooldown = 0;
-            if (fireCooldownTXT != null)
-            {
-                fireCooldownTXT.text = fireCooldown.ToString();
-            }
         }
     }
 
     protected void ResetFireCooldown(float cooldown = 3f)
     {
         fireCooldown = cooldown;
-        if (fireCooldownTXT != null)
+    }
+
+    public int Health => health;
+    public int Cherries => cherries;
+    public int Gems => gems;
+    public float FireCooldown => fireCooldown;
+    public Inventory CurrentInventory => inventory;
+
+    public void ApplyLoadedState(Vector3 position, float facingScaleX, int savedHealth, int savedCherries, int savedGems, float savedFireCooldown)
+    {
+        if (deathCoroutine != null)
         {
-            fireCooldownTXT.text = fireCooldown.ToString();
+            StopCoroutine(deathCoroutine);
+            deathCoroutine = null;
+        }
+
+        isDead = false;
+        Time.timeScale = 1f;
+
+        if (playerSpriteRenderer != null)
+        {
+            playerSpriteRenderer.enabled = true;
+        }
+
+        if (coll != null)
+        {
+            coll.enabled = true;
+        }
+
+        if (rb != null)
+        {
+            rb.simulated = true;
+            rb.constraints = RigidbodyConstraints2D.FreezeRotation;
+            rb.linearVelocity = Vector2.zero;
+        }
+
+        if (gameOverScreen != null && gameOverScreen.activeSelf)
+        {
+            gameOverScreen.SetActive(false);
+        }
+
+        if (MusicManager.Instance != null)
+        {
+            MusicManager.Instance.PlayBackgroundMusic(false);
+        }
+
+        transform.position = position;
+        transform.localScale = new Vector3(facingScaleX < 0f ? -1f : 1f, 1f, 1f);
+
+        health = Mathf.Clamp(savedHealth, 1, 5);
+        cherries = Mathf.Max(0, savedCherries);
+        gems = Mathf.Max(0, savedGems);
+        fireCooldown = Mathf.Max(0f, savedFireCooldown);
+
+        if (healthUI != null)
+        {
+            healthUI.UpdateHearts(health);
+        }
+
+        UpdateCherryUI();
+    }
+
+    public void AddToInventory(string itemName, Sprite icon, int amount)
+    {
+        Debug.Log("AddToInventory dipanggil: " + itemName + ", inventory null? " + (inventory == null));
+
+        if (inventory != null)
+        {
+            inventory.AddItem(itemName, icon, amount);
         }
     }
 }

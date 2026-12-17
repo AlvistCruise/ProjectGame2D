@@ -9,7 +9,11 @@ public class FallController : MonoBehaviour
     {
         if (collision.CompareTag("Player"))
         {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            PlayerAttributes player = collision.GetComponent<PlayerAttributes>();
+            if (player != null)
+            {
+                player.TakeDamage(5);
+            }
         }
     }
 }

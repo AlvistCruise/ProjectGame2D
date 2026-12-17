@@ -24,7 +24,7 @@ public class EagleIdleState : EagleBaseState
 
     public override void UpdateState(Eagle eagle)
     {
-        if (eagle.DistanceToPlayer() < eagle.detectionRange)
+        if (eagle.IsPlayerInDetectionRange())
         {
             eagle.TransitionToState(eagle.ChasingState);
             return;

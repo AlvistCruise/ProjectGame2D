@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 public class PlayerControllerMain : PlayerAttributes
 {
@@ -34,6 +35,14 @@ public class PlayerControllerMain : PlayerAttributes
             ResetFireCooldown(3f);
             ShootFireball();
         }
+
+        if (Input.GetMouseButtonDown(0) && Time.timeScale > 0f)
+        {
+            if (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject())
+            {
+                ShootCherry();
+            }
+        }
     }
 
     private void Movement()
@@ -56,6 +65,7 @@ public class PlayerControllerMain : PlayerAttributes
         }
         if (Input.GetButtonDown("Jump") && coll.IsTouchingLayers(ground))
         {
+            SoundEffectManager.Play("Jump");
             Jump();
         }
     }
@@ -103,19 +113,52 @@ public class PlayerControllerMain : PlayerAttributes
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (collision.tag == "Collectable")
+        if (collision.CompareTag("Collectable"))
         {
-            Destroy(collision.gameObject);
-            AddCherry(1);
+            Debug.Log("Kena collectable: " + collision.name);
+            SpriteRenderer sr = collision.GetComponentInChildren<SpriteRenderer>();
+            Sprite icon = sr != null ? sr.sprite : null;
+
+            if (collision.name.Contains("Cherry"))
+            {
+                AddCherry(1);
+            }
+            else if (collision.name.Contains("Heart"))
+            {
+                AddHealth(1);
+            }
+            else if (collision.name.Contains("Gem"))
+            {
+                AddGem(1);
+                AddToInventory("Gem", icon, 1);
+            }
+            SoundEffectManager.Play("Pickup");
+            collision.gameObject.SetActive(false);
+        }
+    }
+
+    public void ResetControlState()
+    {
+        state = State.idle;
+        isJumping = false;
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector2.zero;
+        }
+        if (anim != null)
+        {
+            anim.SetInteger("state", (int)state);
         }
     }
 
     private void OnCollisionEnter2D(Collision2D other)
     {
-        if (other.gameObject.tag == "Enemy")
+        if (other.gameObject.CompareTag("Enemy"))
         {
             Enemy enemy = other.gameObject.GetComponent<Enemy>();
-            if (state == State.falling)
+            if (enemy == null || enemy.IsDead) return;
+
+            if (state == State.falling && enemy.canBeStomped)
             {
                 enemy.JumpedOn();
                 Jump();
@@ -127,11 +170,13 @@ public class PlayerControllerMain : PlayerAttributes
                 {
                     rb.linearVelocity = new Vector2(-hurtForce, rb.linearVelocity.y);
                     TakeDamage(1);
+                    SoundEffectManager.Play("Hurt");
                 }
                 else
                 {
                     rb.linearVelocity = new Vector2(hurtForce, rb.linearVelocity.y);
                     TakeDamage(1);
+                    SoundEffectManager.Play("Hurt");
                 }
             }
         }
@@ -146,5 +191,44 @@ public class PlayerControllerMain : PlayerAttributes
         fireball.transform.localScale = new Vector2(transform.localScale.x, 1);
 
         Destroy(fireball, 2.5f);
+    }
+
+    private void ShootCherry()
+    {
+        if (cherryProjectilePrefab == null) return;
+        if (!ConsumeCherry(1)) return;
+
+        Vector2 shootDir = GetMouseAimDirection();
+        Vector3 spawnPos = transform.position + (Vector3)(shootDir * 0.6f);
+        spawnPos.z = 0f;
+
+        GameObject cherryObj = Instantiate(cherryProjectilePrefab, spawnPos, Quaternion.identity);
+
+        Rigidbody2D cherryRb = cherryObj.GetComponent<Rigidbody2D>();
+        if (cherryRb != null)
+        {
+            cherryRb.linearVelocity = shootDir * cherrySpeed;
+        }
+
+        SoundEffectManager.Play("Jump");
+    }
+
+    private Vector2 GetMouseAimDirection()
+    {
+        Camera cam = Camera.main;
+        if (cam != null)
+        {
+            Vector3 mouseScreenPos = Input.mousePosition;
+            mouseScreenPos.z = Mathf.Abs(cam.transform.position.z - transform.position.z);
+            Vector3 mouseWorldPos = cam.ScreenToWorldPoint(mouseScreenPos);
+            Vector2 dir = (Vector2)mouseWorldPos - (Vector2)transform.position;
+            if (dir.sqrMagnitude > 0.001f)
+            {
+                return dir.normalized;
+            }
+        }
+
+        float facing = transform.localScale.x >= 0f ? 1f : -1f;
+        return new Vector2(facing, 0f);
     }
 }

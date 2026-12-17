@@ -14,6 +14,12 @@ public class EagleAttackingState : EagleBaseState
             return;
         }
 
+        if (!eagle.IsPlayerInDetectionRange())
+        {
+            eagle.TransitionToState(eagle.IdleState);
+            return;
+        }
+
         float distanceToPlayer = eagle.DistanceToPlayer();
 
         Vector2 currentEaglePos2D = eagle.transform.position;
@@ -23,14 +29,7 @@ public class EagleAttackingState : EagleBaseState
 
         if (distanceToPlayer > eagle.attackRange)
         {
-            if (distanceToPlayer <= eagle.detectionRange)
-            {
-                eagle.TransitionToState(eagle.ChasingState);
-            }
-            else
-            {
-                eagle.TransitionToState(eagle.IdleState);
-            }
+            eagle.TransitionToState(eagle.ChasingState);
             return;
         }
 
